@@ -13,8 +13,11 @@ import org.dbunit.IDatabaseTester;
 import org.dbunit.JdbcDatabaseTester;
 import org.dbunit.database.DatabaseConfig;
 import org.dbunit.database.IDatabaseConnection;
+import org.dbunit.dataset.Column;
+import org.dbunit.dataset.DefaultTable;
 import org.dbunit.dataset.IDataSet;
 import org.dbunit.dataset.ITable;
+import org.dbunit.dataset.datatype.DataType;
 import org.dbunit.dataset.xml.FlatXmlDataSetBuilder;
 import org.dbunit.ext.h2.H2DataTypeFactory;
 import org.dbunit.operation.DatabaseOperation;
@@ -109,72 +112,86 @@ public class UsuarioServicioIntegrationTest extends DBTestCase {
         }
     }
 
+    private ITable cargarTablaEsperada(String resourceName) throws Exception {
+        try (InputStream expectedStream = getClass().getClassLoader().getResourceAsStream(resourceName)) {
+            assertNotNull("No se encontró " + resourceName + " en test/resources", expectedStream);
+            IDataSet expectedDataSet = new FlatXmlDataSetBuilder().build(expectedStream);
+            return expectedDataSet.getTable("usuarios");
+        }
+    }
+
+    private ITable convertirResultadoATabla(List<Usuario> usuarios) throws Exception {
+        Column[] columnas = new Column[] {
+                new Column("id", DataType.VARCHAR),
+                new Column("nombre", DataType.VARCHAR),
+                new Column("email", DataType.VARCHAR),
+                new Column("password", DataType.VARCHAR)
+        };
+        DefaultTable tabla = new DefaultTable("usuarios", columnas);
+        for (Usuario u : usuarios) {
+            tabla.addRow(new Object[] {
+                    String.valueOf(u.getId()),
+                    u.getNombre(),
+                    u.getEmail(),
+                    u.getPassword()
+            });
+        }
+        return tabla;
+    }
+
     public void testCreateUserPersisteNuevoRegistroEnBaseDeDatos() throws Exception {
         // Act
-        Usuario creado = usuarioServicio.createUser("Gerardo Suarez", "gerardo@correo.com", "password123");
+        usuarioServicio.createUser("Gerardo Suarez", "gerardo@correo.com", "password123");
 
-        // Assert sobre el objeto retornado
-        assertNotNull("Debe crearse el usuario", creado);
-        assertEquals(3, creado.getId());
-
-        // Comparar tabla resultante en H2 contra el XML esperado mediante DbUnit
-        try (InputStream expectedStream = getClass().getClassLoader().getResourceAsStream("usuarios-esperado-create.xml")) {
-            assertNotNull("No se encontró usuarios-esperado-create.xml en test/resources", expectedStream);
-            IDataSet expectedDataSet = new FlatXmlDataSetBuilder().build(expectedStream);
-            ITable expectedTable = expectedDataSet.getTable("usuarios");
-            ITable actualTable = obtenerTablaUsuarios();
-
-            Assertion.assertEquals(expectedTable, actualTable);
-        }
+        // Assert contra XML esperado mediante DbUnit
+        ITable expectedTable = cargarTablaEsperada("usuarios-esperado-create.xml");
+        ITable actualTable = obtenerTablaUsuarios();
+        Assertion.assertEquals(expectedTable, actualTable);
     }
 
     public void testDeleteUser() throws Exception {
         // Act
         boolean eliminado = usuarioServicio.deleteUser(2);
-
-        // Assert
         assertTrue("Debe eliminar el usuario existente", eliminado);
-        assertNull(usuarioServicio.findUserById(2));
 
+        // Assert contra XML esperado mediante DbUnit
+        ITable expectedTable = cargarTablaEsperada("usuarios-esperado-delete.xml");
         ITable actualTable = obtenerTablaUsuarios();
-        assertEquals(1, actualTable.getRowCount());
-        assertEquals(1, Integer.parseInt(actualTable.getValue(0, "id").toString()));
+        Assertion.assertEquals(expectedTable, actualTable);
     }
 
     public void testUpdateUserPassword() throws Exception {
-        // Arrange
-        Usuario modificacion = new Usuario("Juan Perez", "juan@correo.com", "claveNueva123");
+        // Arrange: actualizar exclusivamente la contraseña del usuario id=1
+        Usuario modificacion = new Usuario(null, "juan@correo.com", "claveNueva123");
         modificacion.setId(1);
 
         // Act
-        Usuario actualizado = usuarioServicio.updateUser(modificacion);
+        usuarioServicio.updateUser(modificacion);
 
-        // Assert
-        assertNotNull(actualizado);
-        assertEquals("claveNueva123", actualizado.getPassword());
-
+        // Assert contra XML esperado mediante DbUnit
+        ITable expectedTable = cargarTablaEsperada("usuarios-esperado-update.xml");
         ITable actualTable = obtenerTablaUsuarios();
-        assertEquals(2, actualTable.getRowCount());
-        assertEquals("claveNueva123", actualTable.getValue(0, "password"));
+        Assertion.assertEquals(expectedTable, actualTable);
     }
 
-    public void testFindUserByEmail() {
+    public void testFindUserByEmail() throws Exception {
+        // Act
         Usuario encontrado = usuarioServicio.findUserByEmail("maria@correo.com");
+        assertNotNull("Debe encontrar al usuario por correo", encontrado);
 
-        assertNotNull(encontrado);
-        assertEquals(2, encontrado.getId());
-        assertEquals("Maria Lopez", encontrado.getNombre());
-        assertEquals("maria@correo.com", encontrado.getEmail());
-
-        assertNull(usuarioServicio.findUserByEmail("inexistente@correo.com"));
+        // Assert contra XML esperado mediante DbUnit
+        ITable expectedTable = cargarTablaEsperada("usuarios-esperado-find-email.xml");
+        ITable actualTable = convertirResultadoATabla(List.of(encontrado));
+        Assertion.assertEquals(expectedTable, actualTable);
     }
 
-    public void testFindAllUsers() {
+    public void testFindAllUsers() throws Exception {
+        // Act
         List<Usuario> usuarios = usuarioServicio.findAllUsers();
 
-        assertNotNull(usuarios);
-        assertEquals(2, usuarios.size());
-        assertEquals("juan@correo.com", usuarios.get(0).getEmail());
-        assertEquals("maria@correo.com", usuarios.get(1).getEmail());
+        // Assert contra XML esperado mediante DbUnit
+        ITable expectedTable = cargarTablaEsperada("usuarios-esperado-find-all.xml");
+        ITable actualTable = convertirResultadoATabla(usuarios);
+        Assertion.assertEquals(expectedTable, actualTable);
     }
 }

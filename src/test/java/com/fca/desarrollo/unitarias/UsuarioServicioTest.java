@@ -213,23 +213,23 @@ public class UsuarioServicioTest {
     // =========================================================================
 
     @Test
-    @DisplayName("Actualización: updateUser modifica datos en el HashMap para un usuario existente")
+    @DisplayName("Actualización: updateUser modifica exclusivamente la contraseña en el HashMap para un usuario existente")
     void testUpdateUserExitoso() {
         // Arrange
-        Usuario inicial = usuarioServicio.createUser("Nombre Viejo", "test@correo.com", "antiguoPass123");
+        Usuario inicial = usuarioServicio.createUser("Nombre Original", "test@correo.com", "antiguoPass123");
         int id = inicial.getId();
 
-        // Modificar
-        Usuario modificado = new Usuario("Nombre Nuevo", "test@correo.com", "nuevoPass123");
+        // Modificar únicamente la contraseña (nombre nulo conserva el original)
+        Usuario modificado = new Usuario(null, "test@correo.com", "nuevoPass123");
         modificado.setId(id);
 
         // Act
         Usuario actualizado = usuarioServicio.updateUser(modificado);
 
         // Assert
-        assertEquals("Nombre Nuevo", actualizado.getNombre());
-        assertEquals("nuevoPass123", actualizado.getPassword());
-        assertEquals("Nombre Nuevo", baseDeDatos.get(id).getNombre(), "Debe verse reflejado en el HashMap");
+        assertEquals("Nombre Original", actualizado.getNombre(), "El nombre no debe cambiar");
+        assertEquals("nuevoPass123", actualizado.getPassword(), "La contraseña debe actualizarse");
+        assertEquals("Nombre Original", baseDeDatos.get(id).getNombre(), "El HashMap debe conservar el nombre original");
         assertEquals("nuevoPass123", baseDeDatos.get(id).getPassword(), "Debe verse reflejado en el HashMap");
 
         verify(dao, times(1)).findById(id);
@@ -237,9 +237,9 @@ public class UsuarioServicioTest {
     }
 
     @Test
-    @DisplayName("Actualización: updateUser lanza IllegalArgumentException si el ID no existe en el HashMap")
+    @DisplayName("Actualización: updateUser lanza IllegalArgumentException al intentar actualizar contraseña de ID inexistente")
     void testUpdateUserNoExisteLanzaExcepcion() {
-        Usuario noRegistrado = new Usuario("Inexistente", "no@correo.com", "password123");
+        Usuario noRegistrado = new Usuario(null, "no@correo.com", "nuevoPass123");
         noRegistrado.setId(999);
 
         assertThrows(IllegalArgumentException.class, () -> {
