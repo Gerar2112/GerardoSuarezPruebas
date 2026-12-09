@@ -11,11 +11,13 @@ public class LoginService {
     }
 
     public boolean login(String email, String pass) {
-        Usuario u = dao.findByUserName(email);
+        Usuario u = dao.findUserByEmail(email);
         if (u != null) {
-            if (u.getPassword() != null && (u.getPassword().equals(pass) || u.getPassword() == pass)) {
+            if (u.getPassword().equals(pass)) {
+
                 return true;
             } else {
+
                 return false;
             }
         } else {
@@ -23,4 +25,3 @@ public class LoginService {
         }
     }
 }
-

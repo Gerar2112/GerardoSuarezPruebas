@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<dataset>
+    <usuarios id="1" nombre="Juan Perez" email="juan@correo.com" password="password123"/>
+    <usuarios id="2" nombre="Maria Lopez" email="maria@correo.com" password="secreto456"/>
+    <usuarios id="3" nombre="Gerardo Suarez" email="gerardo@correo.com" password="password123"/>
+</dataset>
