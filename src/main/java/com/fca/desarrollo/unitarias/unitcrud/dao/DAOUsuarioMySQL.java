@@ -201,6 +201,10 @@ public class DAOUsuarioMySQL implements IDAOUsuario, AutoCloseable {
         return findById(u.getId());
     }
 
+    public Connection getConnection() {
+        return connection;
+    }
+
     // Cerrar conexión con MySQL
     @Override
     public void close() {

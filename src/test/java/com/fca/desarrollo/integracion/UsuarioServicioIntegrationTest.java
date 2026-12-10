@@ -3,41 +3,41 @@ package com.fca.desarrollo.integracion;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.sql.Connection;
-import java.sql.DriverManager;
 import java.sql.Statement;
 import java.util.List;
 
+import org.dbunit.AbstractDatabaseTester;
 import org.dbunit.Assertion;
 import org.dbunit.DBTestCase;
 import org.dbunit.IDatabaseTester;
-import org.dbunit.JdbcDatabaseTester;
 import org.dbunit.database.DatabaseConfig;
 import org.dbunit.database.IDatabaseConnection;
 import org.dbunit.dataset.Column;
 import org.dbunit.dataset.DefaultTable;
 import org.dbunit.dataset.IDataSet;
 import org.dbunit.dataset.ITable;
+import org.dbunit.dataset.SortedTable;
 import org.dbunit.dataset.datatype.DataType;
 import org.dbunit.dataset.xml.FlatXmlDataSetBuilder;
-import org.dbunit.ext.h2.H2DataTypeFactory;
+import org.dbunit.ext.mysql.MySqlConnection;
+import org.dbunit.ext.mysql.MySqlDataTypeFactory;
+import org.dbunit.ext.mysql.MySqlMetadataHandler;
 import org.dbunit.operation.DatabaseOperation;
 
-import com.fca.desarrollo.unitarias.unitcrud.dao.DAOUsuarioJDBC;
-import com.fca.desarrollo.unitarias.unitcrud.dao.IDAOUsuario;
+import com.fca.desarrollo.unitarias.unitcrud.dao.DAOUsuarioMySQL;
 import com.fca.desarrollo.unitarias.unitcrud.dao.modelo.Usuario;
 import com.fca.desarrollo.unitarias.unitcrud.servicio.UsuarioServicio;
 
 /**
- * Pruebas de integración de {@link UsuarioServicio} contra una base de datos H2
- * en memoria administrada con DbUnit y {@link DBTestCase}.
+ * Pruebas de integración de {@link UsuarioServicio} contra la base de datos
+ * MySQL {@code calidadSoftware2026} administrada con DbUnit y {@link DBTestCase}.
  */
 public class UsuarioServicioIntegrationTest extends DBTestCase {
 
-    private static final String JDBC_URL = "jdbc:h2:mem:usuarios_dbunit;DB_CLOSE_DELAY=-1";
-    private static final String JDBC_USER = "sa";
-    private static final String JDBC_PASSWORD = "";
-    private static final String JDBC_DRIVER = "org.h2.Driver";
+    private static final String SCHEMA_MYSQL = "calidadSoftware2026";
+    private static final String TABLA_USUARIO = "Usuario";
 
+    private DAOUsuarioMySQL dao;
     private UsuarioServicio usuarioServicio;
 
     public UsuarioServicioIntegrationTest(String name) {
@@ -48,42 +48,53 @@ public class UsuarioServicioIntegrationTest extends DBTestCase {
     protected void setUp() throws Exception {
         inicializarEsquema();
         super.setUp();
-        reiniciarSecuenciaIdentidad(3);
-
-        IDAOUsuario dao = new DAOUsuarioJDBC(JDBC_URL, JDBC_USER, JDBC_PASSWORD);
+        dao = new DAOUsuarioMySQL();
         usuarioServicio = new UsuarioServicio(dao);
+    }
+
+    @Override
+    protected void tearDown() throws Exception {
+        try {
+            super.tearDown();
+        } finally {
+            if (dao != null) {
+                dao.close();
+            }
+        }
     }
 
     private void inicializarEsquema() throws Exception {
         try (InputStream is = getClass().getClassLoader().getResourceAsStream("schema.sql")) {
             assertNotNull("No se encontró schema.sql en test/resources", is);
             String sql = new String(is.readAllBytes(), StandardCharsets.UTF_8);
-            try (Connection conn = DriverManager.getConnection(JDBC_URL, JDBC_USER, JDBC_PASSWORD);
-                    Statement st = conn.createStatement()) {
+            try (DAOUsuarioMySQL daoInit = new DAOUsuarioMySQL();
+                 Statement st = daoInit.getConnection().createStatement()) {
                 st.execute(sql);
             }
         }
     }
 
-    private void reiniciarSecuenciaIdentidad(int siguienteId) throws Exception {
-        try (Connection conn = DriverManager.getConnection(JDBC_URL, JDBC_USER, JDBC_PASSWORD);
-                Statement st = conn.createStatement()) {
-            st.execute("ALTER TABLE usuarios ALTER COLUMN id RESTART WITH " + siguienteId);
-        }
-    }
-
     @Override
     protected IDatabaseTester newDatabaseTester() throws Exception {
-        return new JdbcDatabaseTester(
-                JDBC_DRIVER,
-                JDBC_URL,
-                JDBC_USER,
-                JDBC_PASSWORD);
+        AbstractDatabaseTester tester = new AbstractDatabaseTester() {
+            @Override
+            public IDatabaseConnection getConnection() throws Exception {
+                Connection jdbcConn = new DAOUsuarioMySQL().getConnection();
+                jdbcConn.setCatalog(SCHEMA_MYSQL);
+                IDatabaseConnection dbConn = new MySqlConnection(jdbcConn, SCHEMA_MYSQL);
+                setUpDatabaseConfig(dbConn.getConfig());
+                return dbConn;
+            }
+        };
+        tester.setSchema(SCHEMA_MYSQL);
+        return tester;
     }
 
     @Override
     protected void setUpDatabaseConfig(DatabaseConfig config) {
-        config.setProperty(DatabaseConfig.PROPERTY_DATATYPE_FACTORY, new H2DataTypeFactory());
+        config.setProperty(DatabaseConfig.PROPERTY_DATATYPE_FACTORY, new MySqlDataTypeFactory());
+        config.setProperty(DatabaseConfig.PROPERTY_METADATA_HANDLER, new MySqlMetadataHandler());
+        config.setProperty(DatabaseConfig.FEATURE_QUALIFIED_TABLE_NAMES, false);
     }
 
     @Override
@@ -103,10 +114,12 @@ public class UsuarioServicioIntegrationTest extends DBTestCase {
         return DatabaseOperation.DELETE_ALL;
     }
 
-    private ITable obtenerTablaUsuarios() throws Exception {
+    private ITable obtenerTablaUsuariosOrdenada() throws Exception {
         IDatabaseConnection dbConn = getConnection();
         try {
-            return dbConn.createDataSet().getTable("usuarios");
+            return dbConn.createQueryTable(
+                    TABLA_USUARIO,
+                    "SELECT id, nombre, email, password FROM " + TABLA_USUARIO + " ORDER BY id");
         } finally {
             dbConn.close();
         }
@@ -116,7 +129,7 @@ public class UsuarioServicioIntegrationTest extends DBTestCase {
         try (InputStream expectedStream = getClass().getClassLoader().getResourceAsStream(resourceName)) {
             assertNotNull("No se encontró " + resourceName + " en test/resources", expectedStream);
             IDataSet expectedDataSet = new FlatXmlDataSetBuilder().build(expectedStream);
-            return expectedDataSet.getTable("usuarios");
+            return expectedDataSet.getTable(TABLA_USUARIO);
         }
     }
 
@@ -127,7 +140,7 @@ public class UsuarioServicioIntegrationTest extends DBTestCase {
                 new Column("email", DataType.VARCHAR),
                 new Column("password", DataType.VARCHAR)
         };
-        DefaultTable tabla = new DefaultTable("usuarios", columnas);
+        DefaultTable tabla = new DefaultTable(TABLA_USUARIO, columnas);
         for (Usuario u : usuarios) {
             tabla.addRow(new Object[] {
                     String.valueOf(u.getId()),
@@ -139,39 +152,52 @@ public class UsuarioServicioIntegrationTest extends DBTestCase {
         return tabla;
     }
 
+    private void assertTablaIgualIgnorandoId(ITable expectedTable, ITable actualTable) throws Exception {
+        ITable expectedOrdenada = new SortedTable(expectedTable, new String[] { "email" });
+        ITable actualOrdenada = new SortedTable(actualTable, new String[] { "email" });
+        Assertion.assertEqualsIgnoreCols(expectedOrdenada, actualOrdenada, new String[] { "id" });
+    }
+
     public void testCreateUserPersisteNuevoRegistroEnBaseDeDatos() throws Exception {
         // Act
         usuarioServicio.createUser("Gerardo Suarez", "gerardo@correo.com", "password123");
 
-        // Assert contra XML esperado mediante DbUnit
+        // Assert contra XML esperado ignorando únicamente el id autogenerado y con orden consistente
         ITable expectedTable = cargarTablaEsperada("usuarios-esperado-create.xml");
-        ITable actualTable = obtenerTablaUsuarios();
-        Assertion.assertEquals(expectedTable, actualTable);
+        ITable actualTable = obtenerTablaUsuariosOrdenada();
+        assertTablaIgualIgnorandoId(expectedTable, actualTable);
     }
 
     public void testDeleteUser() throws Exception {
+        // Arrange: localizar dinámicamente el usuario a eliminar por su correo
+        Usuario aEliminar = usuarioServicio.findUserByEmail("maria@correo.com");
+        assertNotNull("Debe existir el usuario de prueba a eliminar", aEliminar);
+
         // Act
-        boolean eliminado = usuarioServicio.deleteUser(2);
+        boolean eliminado = usuarioServicio.deleteUser(aEliminar.getId());
         assertTrue("Debe eliminar el usuario existente", eliminado);
 
         // Assert contra XML esperado mediante DbUnit
         ITable expectedTable = cargarTablaEsperada("usuarios-esperado-delete.xml");
-        ITable actualTable = obtenerTablaUsuarios();
-        Assertion.assertEquals(expectedTable, actualTable);
+        ITable actualTable = obtenerTablaUsuariosOrdenada();
+        assertTablaIgualIgnorandoId(expectedTable, actualTable);
     }
 
     public void testUpdateUserPassword() throws Exception {
-        // Arrange: actualizar exclusivamente la contraseña del usuario id=1
-        Usuario modificacion = new Usuario(null, "juan@correo.com", "claveNueva123");
-        modificacion.setId(1);
+        // Arrange: localizar por correo y actualizar exclusivamente la contraseña
+        Usuario existente = usuarioServicio.findUserByEmail("juan@correo.com");
+        assertNotNull("Debe existir el usuario de prueba a actualizar", existente);
+
+        Usuario modificacion = new Usuario(null, existente.getEmail(), "claveNueva123");
+        modificacion.setId(existente.getId());
 
         // Act
         usuarioServicio.updateUser(modificacion);
 
         // Assert contra XML esperado mediante DbUnit
         ITable expectedTable = cargarTablaEsperada("usuarios-esperado-update.xml");
-        ITable actualTable = obtenerTablaUsuarios();
-        Assertion.assertEquals(expectedTable, actualTable);
+        ITable actualTable = obtenerTablaUsuariosOrdenada();
+        assertTablaIgualIgnorandoId(expectedTable, actualTable);
     }
 
     public void testFindUserByEmail() throws Exception {
@@ -182,7 +208,7 @@ public class UsuarioServicioIntegrationTest extends DBTestCase {
         // Assert contra XML esperado mediante DbUnit
         ITable expectedTable = cargarTablaEsperada("usuarios-esperado-find-email.xml");
         ITable actualTable = convertirResultadoATabla(List.of(encontrado));
-        Assertion.assertEquals(expectedTable, actualTable);
+        assertTablaIgualIgnorandoId(expectedTable, actualTable);
     }
 
     public void testFindAllUsers() throws Exception {
@@ -192,6 +218,6 @@ public class UsuarioServicioIntegrationTest extends DBTestCase {
         // Assert contra XML esperado mediante DbUnit
         ITable expectedTable = cargarTablaEsperada("usuarios-esperado-find-all.xml");
         ITable actualTable = convertirResultadoATabla(usuarios);
-        Assertion.assertEquals(expectedTable, actualTable);
+        assertTablaIgualIgnorandoId(expectedTable, actualTable);
     }
 }

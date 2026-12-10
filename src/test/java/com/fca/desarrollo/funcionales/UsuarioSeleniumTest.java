@@ -99,6 +99,15 @@ public class UsuarioSeleniumTest {
         }
     }
 
+    private WebElement esperarMensajeRegistroExitoso() {
+        WebElement mensaje = wait.until(
+                ExpectedConditions.visibilityOfElementLocated(By.cssSelector("div.ui.green.success.message")));
+        String texto = mensaje.getText();
+        assertTrue(texto.contains("Nice one!") && texto.contains("Successfully added!"),
+                "El mensaje de registro debe indicar 'Nice one!' y 'Successfully added!', pero fue: " + texto);
+        return mensaje;
+    }
+
     private Path tomarCaptura(String nombreArchivo) throws IOException {
         Path destino = EVIDENCIAS_DIR.resolve(nombreArchivo);
         Path origen = ((TakesScreenshot) driver).getScreenshotAs(OutputType.FILE).toPath();
@@ -116,12 +125,10 @@ public class UsuarioSeleniumTest {
         abrirFormularioNuevoUsuario();
         llenarYEnviarFormulario(nombre, emailUnico, "25");
 
-        // Esperar mensaje de éxito en el formulario
-        WebElement mensajeExito = wait.until(
-                ExpectedConditions.visibilityOfElementLocated(By.cssSelector("form .ui.message")));
+        // Esperar mensaje exacto de éxito en el formulario
+        WebElement mensajeExito = esperarMensajeRegistroExitoso();
         String textoMensaje = mensajeExito.getText();
         System.out.println("Mensaje camino feliz: " + textoMensaje);
-        assertFalse(textoMensaje.isBlank(), "Debe mostrarse un mensaje de confirmación al registrar");
         tomarCaptura("01_camino_feliz_mensaje.png");
 
         cerrarModalSiSigueAbierto();
@@ -157,7 +164,7 @@ public class UsuarioSeleniumTest {
         driver.get(BASE_URL);
         abrirFormularioNuevoUsuario();
         llenarYEnviarFormulario(nombreOriginal, emailDuplicado, "28");
-        wait.until(ExpectedConditions.visibilityOfElementLocated(By.cssSelector("form .ui.message")));
+        esperarMensajeRegistroExitoso();
         cerrarModalSiSigueAbierto();
 
         // 2. Intentar registrar otro usuario con el mismo correo
@@ -170,8 +177,8 @@ public class UsuarioSeleniumTest {
         System.out.println("Mensaje correo duplicado: " + textoError);
 
         assertTrue(mensajeError.isDisplayed(), "Debe mostrarse un mensaje de rechazo por correo duplicado");
-        assertTrue(textoError.contains("That email is already taken."),
-                "El mensaje debe indicar que el correo ya está registrado, pero fue: " + textoError);
+        assertTrue(textoError.contains("Woah!") && textoError.contains("That email is already taken."),
+                "El mensaje debe indicar 'Woah!' y 'That email is already taken.', pero fue: " + textoError);
 
         tomarCaptura("03_correo_duplicado_error.png");
     }
@@ -191,7 +198,7 @@ public class UsuarioSeleniumTest {
         driver.get(BASE_URL);
         abrirFormularioNuevoUsuario();
         llenarYEnviarFormulario(nombreOriginal, emailOriginal, "25");
-        wait.until(ExpectedConditions.visibilityOfElementLocated(By.cssSelector("form .ui.message")));
+        esperarMensajeRegistroExitoso();
         cerrarModalSiSigueAbierto();
 
         // 2. Localizar su fila en la tabla y hacer clic en Edit
@@ -225,13 +232,14 @@ public class UsuarioSeleniumTest {
                 By.xpath("//form//button[normalize-space()='Save']")));
         saveBtn.click();
 
-        // 4. Verificar mensaje de éxito y cerrar modal
+        // 4. Verificar mensaje exacto de éxito y cerrar modal
         WebElement mensajeExito = wait.until(
                 ExpectedConditions.visibilityOfElementLocated(By.cssSelector("div.ui.green.success.message")));
         String textoMensaje = mensajeExito.getText();
         System.out.println("Mensaje edición exitosa: " + textoMensaje);
         assertTrue(mensajeExito.isDisplayed(), "Debe mostrarse el mensaje de éxito al editar");
-        assertFalse(textoMensaje.isBlank(), "El mensaje de éxito no debe estar vacío");
+        assertTrue(textoMensaje.contains("Nice one!") && textoMensaje.contains("Successfully updated!"),
+                "El mensaje debe indicar 'Nice one!' y 'Successfully updated!', pero fue: " + textoMensaje);
         tomarCaptura("04_editar_usuario_mensaje.png");
 
         cerrarModalSiSigueAbierto();
@@ -264,7 +272,7 @@ public class UsuarioSeleniumTest {
         driver.get(BASE_URL);
         abrirFormularioNuevoUsuario();
         llenarYEnviarFormulario(nombreOriginal, emailOriginal, "27");
-        wait.until(ExpectedConditions.visibilityOfElementLocated(By.cssSelector("form .ui.message")));
+        esperarMensajeRegistroExitoso();
         cerrarModalSiSigueAbierto();
 
         // 2. Abrir modal Edit del usuario creado
@@ -292,8 +300,10 @@ public class UsuarioSeleniumTest {
         System.out.println("Mensaje validación HTML5: " + validationMessage);
         assertFalse(esEmailValido != null && esEmailValido,
                 "La validación HTML5 debe marcar el correo como inválido");
-        assertFalse(validationMessage == null || validationMessage.isBlank(),
-                "El navegador debe generar un mensaje de validación HTML5");
+        assertTrue(validationMessage != null
+                        && validationMessage.contains("Incluye un signo \"@\" en la dirección de correo electrónico.")
+                        && validationMessage.contains(emailInvalido),
+                "El mensaje de validación HTML5 esperado no coincide, fue: " + validationMessage);
         assertFalse(driver.findElement(By.cssSelector("div.ui.green.success.message")).isDisplayed(),
                 "No debe mostrarse mensaje de éxito cuando el correo es inválido");
 
@@ -320,7 +330,7 @@ public class UsuarioSeleniumTest {
         driver.get(BASE_URL);
         abrirFormularioNuevoUsuario();
         llenarYEnviarFormulario(nombre, emailUnico, "29");
-        wait.until(ExpectedConditions.visibilityOfElementLocated(By.cssSelector("form .ui.message")));
+        esperarMensajeRegistroExitoso();
         cerrarModalSiSigueAbierto();
 
         // 2. Localizar su fila en la tabla y hacer clic en Delete
@@ -363,7 +373,7 @@ public class UsuarioSeleniumTest {
         driver.get(BASE_URL);
         abrirFormularioNuevoUsuario();
         llenarYEnviarFormulario(nombre, emailUnico, "24");
-        wait.until(ExpectedConditions.visibilityOfElementLocated(By.cssSelector("form .ui.message")));
+        esperarMensajeRegistroExitoso();
         cerrarModalSiSigueAbierto();
 
         // 2. Localizar el registro en table tbody tr mediante WebDriverWait

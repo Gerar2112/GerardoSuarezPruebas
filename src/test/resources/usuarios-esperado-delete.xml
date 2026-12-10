@@ -1,4 +1,4 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <dataset>
-    <usuarios id="1" nombre="Juan Perez" email="juan@correo.com" password="password123"/>
+    <Usuario nombre="Juan Perez" email="juan@correo.com" password="password123"/>
 </dataset>

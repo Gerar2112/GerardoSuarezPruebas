@@ -163,9 +163,13 @@ public class UsuarioServicioTest {
     @Test
     @DisplayName("Consulta: findUserByEmail encuentra un usuario existente por correo y retorna null si no existe")
     void testFindUserByEmail() {
-        // Arrange
-        Usuario u1 = usuarioServicio.createUser("Usuario 1", "u1@correo.com", "password123");
-        Usuario u2 = usuarioServicio.createUser("Usuario 2", "u2@correo.com", "password456");
+        // Arrange: preparar datos directamente en el HashMap sin usar createUser
+        Usuario u1 = new Usuario("Usuario 1", "u1@correo.com", "password123");
+        u1.setId(1);
+        Usuario u2 = new Usuario("Usuario 2", "u2@correo.com", "password456");
+        u2.setId(2);
+        baseDeDatos.put(1, u1);
+        baseDeDatos.put(2, u2);
 
         // Act & Assert
         assertEquals(u1, usuarioServicio.findUserByEmail("u1@correo.com"));
@@ -173,22 +177,28 @@ public class UsuarioServicioTest {
         assertNull(usuarioServicio.findUserByEmail("desconocido@correo.com"),
                 "Debe retornar null si el correo no existe en el HashMap");
 
+        verify(dao, times(1)).findUserByEmail("u1@correo.com");
+        verify(dao, times(1)).findUserByEmail("u2@correo.com");
         verify(dao, times(1)).findUserByEmail("desconocido@correo.com");
+        verify(dao, never()).save(any(Usuario.class));
     }
 
     @Test
     @DisplayName("Consulta: findUserById encuentra un usuario existente por ID y retorna null si no existe")
     void testFindUserById() {
-        // Arrange
-        Usuario u1 = usuarioServicio.createUser("Usuario 1", "u1@correo.com", "password123");
+        // Arrange: preparar usuario directamente en el HashMap sin usar createUser
+        Usuario u1 = new Usuario("Usuario 1", "u1@correo.com", "password123");
+        u1.setId(1);
+        baseDeDatos.put(1, u1);
 
         // Act & Assert
-        assertEquals(u1, usuarioServicio.findUserById(u1.getId()));
+        assertEquals(u1, usuarioServicio.findUserById(1));
         assertNull(usuarioServicio.findUserById(999),
                 "Debe retornar null si el ID no existe en el HashMap");
 
-        verify(dao, times(1)).findById(u1.getId());
+        verify(dao, times(1)).findById(1);
         verify(dao, times(1)).findById(999);
+        verify(dao, never()).save(any(Usuario.class));
     }
 
     @Test
@@ -199,13 +209,18 @@ public class UsuarioServicioTest {
         assertNotNull(listaVacia);
         assertTrue(listaVacia.isEmpty());
 
-        // Con registros
-        usuarioServicio.createUser("User A", "a@correo.com", "password123");
-        usuarioServicio.createUser("User B", "b@correo.com", "password456");
+        // Arrange: insertar usuarios directamente en el HashMap sin usar createUser
+        Usuario u1 = new Usuario("User A", "a@correo.com", "password123");
+        u1.setId(1);
+        Usuario u2 = new Usuario("User B", "b@correo.com", "password456");
+        u2.setId(2);
+        baseDeDatos.put(1, u1);
+        baseDeDatos.put(2, u2);
 
         List<Usuario> usuarios = usuarioServicio.findAllUsers();
         assertEquals(2, usuarios.size());
         verify(dao, times(2)).findAll();
+        verify(dao, never()).save(any(Usuario.class));
     }
 
     // =========================================================================
@@ -215,25 +230,32 @@ public class UsuarioServicioTest {
     @Test
     @DisplayName("Actualización: updateUser modifica exclusivamente la contraseña en el HashMap para un usuario existente")
     void testUpdateUserExitoso() {
-        // Arrange
-        Usuario inicial = usuarioServicio.createUser("Nombre Original", "test@correo.com", "antiguoPass123");
-        int id = inicial.getId();
+        // Arrange: preparar usuario directamente en el HashMap sin usar createUser
+        Usuario inicial = new Usuario("Nombre Original", "test@correo.com", "antiguoPass123");
+        inicial.setId(1);
+        baseDeDatos.put(1, inicial);
 
         // Modificar únicamente la contraseña (nombre nulo conserva el original)
         Usuario modificado = new Usuario(null, "test@correo.com", "nuevoPass123");
-        modificado.setId(id);
+        modificado.setId(1);
 
         // Act
         Usuario actualizado = usuarioServicio.updateUser(modificado);
 
         // Assert
         assertEquals("Nombre Original", actualizado.getNombre(), "El nombre no debe cambiar");
+        assertEquals("test@correo.com", actualizado.getEmail(), "El correo no debe cambiar");
         assertEquals("nuevoPass123", actualizado.getPassword(), "La contraseña debe actualizarse");
-        assertEquals("Nombre Original", baseDeDatos.get(id).getNombre(), "El HashMap debe conservar el nombre original");
-        assertEquals("nuevoPass123", baseDeDatos.get(id).getPassword(), "Debe verse reflejado en el HashMap");
+        assertEquals("Nombre Original", baseDeDatos.get(1).getNombre(),
+                "El HashMap debe conservar el nombre original");
+        assertEquals("test@correo.com", baseDeDatos.get(1).getEmail(),
+                "El HashMap debe conservar el correo original");
+        assertEquals("nuevoPass123", baseDeDatos.get(1).getPassword(),
+                "Debe verse reflejado en el HashMap");
 
-        verify(dao, times(1)).findById(id);
+        verify(dao, times(1)).findById(1);
         verify(dao, times(1)).update(any(Usuario.class));
+        verify(dao, never()).save(any(Usuario.class));
     }
 
     @Test
@@ -257,10 +279,16 @@ public class UsuarioServicioTest {
     @Test
     @DisplayName("Camino feliz: deleteUser elimina correctamente el usuario y reduce el tamaño de la base de datos (HashMap)")
     void testDeleteUserCaminoFelizVerificaTamanio() {
-        // Arrange: Pre-poblar la base de datos con varios usuarios
-        Usuario u1 = usuarioServicio.createUser("Usuario Uno", "uno@correo.com", "password123");
-        Usuario u2 = usuarioServicio.createUser("Usuario Dos", "dos@correo.com", "password123");
-        Usuario u3 = usuarioServicio.createUser("Usuario Tres", "tres@correo.com", "password123");
+        // Arrange: Pre-poblar la base de datos directamente en el HashMap sin usar createUser
+        Usuario u1 = new Usuario("Usuario Uno", "uno@correo.com", "password123");
+        u1.setId(1);
+        Usuario u2 = new Usuario("Usuario Dos", "dos@correo.com", "password123");
+        u2.setId(2);
+        Usuario u3 = new Usuario("Usuario Tres", "tres@correo.com", "password123");
+        u3.setId(3);
+        baseDeDatos.put(1, u1);
+        baseDeDatos.put(2, u2);
+        baseDeDatos.put(3, u3);
 
         int idAEliminar = u2.getId();
         int tamanioInicial = baseDeDatos.size();
@@ -285,6 +313,7 @@ public class UsuarioServicioTest {
 
         verify(dao, times(1)).findById(idAEliminar);
         verify(dao, times(1)).deleteById(idAEliminar);
+        verify(dao, never()).save(any(Usuario.class));
     }
 
     @Test
