@@ -20,23 +20,49 @@ public class DAOUsuarioMySQL implements IDAOUsuario, AutoCloseable {
         try {
             Class.forName("com.mysql.cj.jdbc.Driver");
 
-            // Leer la configuración desde variables de entorno.
+            // Leer las variables de entorno de CircleCI.
             String url = System.getenv("DB_URL");
             String usuario = System.getenv("DB_USER");
             String password = System.getenv("DB_PASSWORD");
 
+            // Leer configuración alternativa si DB_URL no está definida.
+            String host = System.getenv("DB_HOST");
+            String puerto = System.getenv("DB_PORT");
+            String baseDatos = System.getenv("DB_NAME");
+
             // Valores predeterminados para ejecución local.
+            if (host == null || host.isBlank()) {
+                host = "localhost";
+            }
+
+            if (puerto == null || puerto.isBlank()) {
+                puerto = "3306";
+            }
+
+            if (baseDatos == null || baseDatos.isBlank()) {
+                baseDatos = "calidadSoftware2026";
+            }
+
+            // Construir URL cuando no se proporciona DB_URL.
             if (url == null || url.isBlank()) {
-                url = "jdbc:mysql://localhost:3306/calidadSoftware2026";
+                url = "jdbc:mysql://" + host + ":" + puerto + "/"
+                        + baseDatos
+                        + "?useSSL=false&allowPublicKeyRetrieval=true"
+                        + "&serverTimezone=UTC";
             }
 
             if (usuario == null || usuario.isBlank()) {
                 usuario = "root";
             }
 
+            // Aceptar DB_PASSWORD o DB_PASS.
+            if (password == null) {
+                password = System.getenv("DB_PASS");
+            }
+
             if (password == null) {
                 throw new IllegalStateException(
-                        "Falta la variable de entorno DB_PASSWORD.");
+                        "Falta DB_PASSWORD o DB_PASS en las variables de entorno.");
             }
 
             connection = DriverManager.getConnection(url, usuario, password);

@@ -3,22 +3,32 @@ version: 2.1
 jobs:
   ejecutar-pruebas:
     docker:
-      - image: cimg/openjdk:25.0-browsers
+      # 1. Contenedor principal con OpenJDK 25 y Maven.
+      - image: cimg/openjdk:25.0
         environment:
-          DB_URL: "jdbc:mysql://mysql:3306/calidadSoftware2026?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC"
+          # Variables que puede utilizar DAOUsuarioMySQL.
+          DB_HOST: "127.0.0.1"
+          DB_PORT: "3306"
+          DB_NAME: "calidadSoftware2026"
           DB_USER: "root"
+          DB_PASS: "Gerardo123"
+
+          # Variables que utiliza la versión actual del DAO.
+          DB_URL: "jdbc:mysql://127.0.0.1:3306/calidadSoftware2026?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC"
           DB_PASSWORD: "Gerardo123"
           CI: "true"
 
-      - image: mysql:8.0
-        name: mysql
+      # 2. Contenedor secundario MySQL 8 para DBUnit.
+      - image: cimg/mysql:8.0
         environment:
-          MYSQL_DATABASE: calidadSoftware2026
           MYSQL_ROOT_PASSWORD: "Gerardo123"
+          MYSQL_DATABASE: "calidadSoftware2026"
+          MYSQL_TCP_PORT: "3306"
 
     working_directory: ~/project
 
     steps:
+      # Descargar el código de la rama actual.
       - checkout
 
       - restore_cache:
@@ -26,36 +36,55 @@ jobs:
             - maven-v1-{{ checksum "pom.xml" }}
             - maven-v1-
 
+      # Instalar cliente MySQL y Microsoft Edge para Selenium headless.
       - run:
-          name: Verificar entorno Java y Maven
+          name: Instalar cliente MySQL y Microsoft Edge (Headless)
           command: |
-            java -version
-            mvn -version
+            sudo apt-get update
+            sudo apt-get install -y default-mysql-client curl gnupg
+            curl -fSsL https://packages.microsoft.com/keys/microsoft.asc | sudo gpg --dearmor -o /usr/share/keyrings/microsoft-edge.gpg
+            echo "deb [arch=amd64 signed-by=/usr/share/keyrings/microsoft-edge.gpg] https://packages.microsoft.com/repos/edge stable main" | sudo tee /etc/apt/sources.list.d/microsoft-edge.list
+            sudo apt-get update
+            sudo apt-get install -y microsoft-edge-stable
 
+      # Esperar a MySQL e inicializar el esquema.
       - run:
-          name: Esperar a que MySQL esté disponible
+          name: Inicializar esquema de base de datos en MySQL
           command: |
-            for intento in $(seq 1 60); do
-              if (echo > /dev/tcp/mysql/3306) >/dev/null 2>&1; then
-                echo "MySQL está disponible."
-                exit 0
+            for i in $(seq 1 60); do
+              if mysqladmin ping -h 127.0.0.1 -P 3306 -u root -p"$DB_PASS" --silent; then
+                echo "MySQL está listo."
+                break
               fi
               echo "Esperando a MySQL..."
               sleep 2
             done
-            echo "MySQL no estuvo disponible dentro del tiempo esperado."
-            exit 1
 
+            mysqladmin ping -h 127.0.0.1 -P 3306 -u root -p"$DB_PASS" --silent || {
+              echo "MySQL no respondió dentro del tiempo esperado."
+              exit 1
+            }
+
+            mysql -h 127.0.0.1 -P 3306 -u root -p"$DB_PASS" "$DB_NAME" < src/test/resources/schema.sql
+
+      # Compilar sin ejecutar todavía las pruebas.
+      - run:
+          name: Compilar proyecto con Maven
+          command: mvn -B test-compile
+
+      # Ejecutar exclusivamente las 9 pruebas Mockito.
       - run:
           name: Ejecutando pruebas unitarias
           command: mvn -B -DfailIfNoSpecifiedTests=true -Dtest=UsuarioServicioTest test
           when: always
 
+      # Ejecutar exclusivamente las 5 pruebas DBUnit.
       - run:
           name: Ejecutando pruebas de integración
           command: mvn -B -DfailIfNoSpecifiedTests=true -Dtest=UsuarioServicioIntegrationTest test
           when: always
 
+      # Ejecutar exclusivamente las 6 pruebas Selenium.
       - run:
           name: Ejecutando pruebas funcionales
           command: mvn -B -DfailIfNoSpecifiedTests=true -Dtest=UsuarioSeleniumTest test
@@ -66,6 +95,7 @@ jobs:
             - ~/.m2/repository
           key: maven-v1-{{ checksum "pom.xml" }}
 
+      # Publicar resultados y evidencias en CircleCI.
       - store_test_results:
           path: target/surefire-reports
 
