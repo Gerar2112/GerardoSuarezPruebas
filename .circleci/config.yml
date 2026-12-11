@@ -1,31 +1,76 @@
-# Use the latest 2.1 version of CircleCI pipeline process engine.
-# See: https://circleci.com/docs/reference/configuration-reference/
 version: 2.1
 
-# Define a job to be invoked later in a workflow.
-# See: https://circleci.com/docs/guides/orchestrate/jobs-steps/#jobs-overview & https://circleci.com/docs/reference/configuration-reference/#jobs
 jobs:
-  say-hello:
-    # Specify the execution environment. You can specify an image from Docker Hub or use one of our convenience images from CircleCI's Developer Hub.
-    # See: https://circleci.com/docs/guides/execute/executor-intro/ & https://circleci.com/docs/reference/configuration-reference/#executor-job
+  ejecutar-pruebas:
     docker:
-      # Specify the version you desire here
-      # See: https://circleci.com/developer/images/image/cimg/base
-      - image: cimg/base:current
+      - image: cimg/openjdk:25.0-browsers
+      - image: cimg/mysql:8.0
+        name: mysql
+        environment:
+          MYSQL_ROOT_PASSWORD: Gerardo123
+          MYSQL_DATABASE: calidadSoftware2026
 
-    # Add steps to the job
-    # See: https://circleci.com/docs/guides/orchestrate/jobs-steps/#steps-overview & https://circleci.com/docs/reference/configuration-reference/#steps
     steps:
-      # Checkout the code as the first step.
       - checkout
-      - run:
-          name: "Say hello"
-          command: "echo Hello, World!"
 
-# Orchestrate jobs using workflows
-# See: https://circleci.com/docs/guides/orchestrate/workflows/ & https://circleci.com/docs/reference/configuration-reference/#workflows
+      - restore_cache:
+          keys:
+            - maven-v1-{{ checksum "pom.xml" }}
+            - maven-v1-
+
+      - run:
+          name: Verificar versiones de Java y Maven
+          command: |
+            java -version
+            mvn -version
+
+      - run:
+          name: Esperar a que MySQL esté disponible
+          command: |
+            for intento in $(seq 1 60); do
+              if (echo > /dev/tcp/mysql/3306) >/dev/null 2>&1; then
+                echo "MySQL está disponible."
+                exit 0
+              fi
+              echo "Esperando a MySQL..."
+              sleep 2
+            done
+            echo "MySQL no estuvo disponible dentro del tiempo esperado."
+            exit 1
+
+      - run:
+          name: Ejecutando pruebas unitarias
+          command: mvn -B -DfailIfNoSpecifiedTests=true -Dtest=UsuarioServicioTest test
+          when: always
+
+      - run:
+          name: Ejecutando pruebas de integración
+          command: mvn -B -DfailIfNoSpecifiedTests=true -Dtest=UsuarioServicioIntegrationTest test
+          when: always
+
+      - run:
+          name: Ejecutando pruebas funcionales
+          command: mvn -B -DfailIfNoSpecifiedTests=true -Dtest=UsuarioSeleniumTest test
+          when: always
+
+      - save_cache:
+          paths:
+            - ~/.m2/repository
+          key: maven-v1-{{ checksum "pom.xml" }}
+
+      # Publica los XML de Maven Surefire en la pestaña Tests de CircleCI.
+      - store_test_results:
+          path: target/surefire-reports
+
+      - store_artifacts:
+          path: target/surefire-reports
+          destination: reportes-surefire
+
+      - store_artifacts:
+          path: target/selenium-evidencias
+          destination: evidencias-selenium
+
 workflows:
-  say-hello-workflow: # This is the name of the workflow, feel free to change it to better match your workflow.
-    # Inside the workflow, you define the jobs you want to run.
+  ejecutar-pruebas-solicitadas:
     jobs:
-      - say-hello
+      - ejecutar-pruebas
