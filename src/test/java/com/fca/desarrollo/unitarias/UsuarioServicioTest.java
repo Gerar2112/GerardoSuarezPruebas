@@ -110,7 +110,7 @@ public class UsuarioServicioTest {
         // Assert
         assertNotNull(creado, "El usuario creado no debe ser nulo");
         assertEquals(1, creado.getId(), "El ID generado debe ser 1");
-        assertEquals(email, creado.getNombre());
+        assertEquals(nombre, creado.getNombre());
         assertEquals(email, creado.getEmail());
         assertEquals(password, creado.getPassword());
 
