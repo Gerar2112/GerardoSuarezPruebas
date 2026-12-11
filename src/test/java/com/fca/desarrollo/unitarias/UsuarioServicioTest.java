@@ -105,7 +105,7 @@ public class UsuarioServicioTest {
         assertEquals(0, baseDeDatos.size(), "La base de datos (HashMap) debe iniciar vacía");
 
         // Act
-        Usuario creado = usuarioServicio.createUser(nombre, email, );
+        Usuario creado = usuarioServicio.createUser(nombre, email, password);
 
         // Assert
         assertNotNull(creado, "El usuario creado no debe ser nulo");
