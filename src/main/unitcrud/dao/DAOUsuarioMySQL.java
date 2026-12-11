@@ -20,17 +20,38 @@ public class DAOUsuarioMySQL implements IDAOUsuario, AutoCloseable {
         try {
             Class.forName("com.mysql.cj.jdbc.Driver");
 
-            connection = DriverManager.getConnection(
-                    "jdbc:mysql://localhost:3306/calidadSoftware2026",
-                    "root",
-                    "Gerardo123");
+            // Leer la configuración desde variables de entorno.
+            String url = System.getenv("DB_URL");
+            String usuario = System.getenv("DB_USER");
+            String password = System.getenv("DB_PASSWORD");
+
+            // Valores predeterminados para ejecución local.
+            if (url == null || url.isBlank()) {
+                url = "jdbc:mysql://localhost:3306/calidadSoftware2026";
+            }
+
+            if (usuario == null || usuario.isBlank()) {
+                usuario = "root";
+            }
+
+            if (password == null) {
+                throw new IllegalStateException(
+                        "Falta la variable de entorno DB_PASSWORD.");
+            }
+
+            connection = DriverManager.getConnection(url, usuario, password);
 
         } catch (Exception e) {
             throw new RuntimeException("Error al conectar con MySQL", e);
         }
     }
 
-    // Convertir un registro de MySQL en un objeto Usuario
+    // Obtener la conexión para las pruebas de integración.
+    public Connection getConnection() {
+        return connection;
+    }
+
+    // Convertir un registro de MySQL en un objeto Usuario.
     private Usuario mapRow(ResultSet rs) throws SQLException {
 
         Usuario usuario = new Usuario(
@@ -43,7 +64,7 @@ public class DAOUsuarioMySQL implements IDAOUsuario, AutoCloseable {
         return usuario;
     }
 
-    // Buscar por correo electrónico
+    // Buscar por correo electrónico.
     @Override
     public Usuario findUserByEmail(String email) {
 
@@ -66,13 +87,13 @@ public class DAOUsuarioMySQL implements IDAOUsuario, AutoCloseable {
         return null;
     }
 
-    // Método compatible con la interfaz
+    // Método compatible con la interfaz.
     @Override
     public Usuario findUserEmail(String email) {
         return findUserByEmail(email);
     }
 
-    // Buscar por nombre
+    // Buscar por nombre.
     @Override
     public Usuario findByUserName(String name) {
 
@@ -95,7 +116,7 @@ public class DAOUsuarioMySQL implements IDAOUsuario, AutoCloseable {
         return null;
     }
 
-    // Insertar usuario
+    // Insertar usuario.
     @Override
     public int save(Usuario u) {
 
@@ -123,11 +144,11 @@ public class DAOUsuarioMySQL implements IDAOUsuario, AutoCloseable {
         throw new RuntimeException("No se generó el ID del usuario");
     }
 
-    // Consultar todos los usuarios
+    // Consultar todos los usuarios.
     @Override
     public List<Usuario> findAll() {
 
-        String sql = "SELECT id, nombre, email, password FROM Usuario";
+        String sql = "SELECT id, nombre, email, password FROM Usuario ORDER BY id";
 
         List<Usuario> lista = new ArrayList<>();
 
@@ -145,7 +166,7 @@ public class DAOUsuarioMySQL implements IDAOUsuario, AutoCloseable {
         return lista;
     }
 
-    // Buscar por ID
+    // Buscar por ID.
     @Override
     public Usuario findById(int id) {
 
@@ -168,7 +189,7 @@ public class DAOUsuarioMySQL implements IDAOUsuario, AutoCloseable {
         return null;
     }
 
-    // Eliminar por ID
+    // Eliminar por ID.
     @Override
     public boolean deleteById(int id) {
 
@@ -185,13 +206,13 @@ public class DAOUsuarioMySQL implements IDAOUsuario, AutoCloseable {
         }
     }
 
-    // Compatibilidad con el método anterior
+    // Compatibilidad con el método anterior.
     @Override
     public boolean delateById(int id) {
         return deleteById(id);
     }
 
-    // Actualizar usuario
+    // Actualizar usuario.
     @Override
     public Usuario update(Usuario u) {
 
@@ -217,7 +238,7 @@ public class DAOUsuarioMySQL implements IDAOUsuario, AutoCloseable {
         return findById(u.getId());
     }
 
-    // Cerrar conexión con MySQL
+    // Cerrar conexión con MySQL.
     @Override
     public void close() {
 
