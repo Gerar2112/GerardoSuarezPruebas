@@ -66,16 +66,16 @@ jobs:
             - ~/.m2/repository
           key: maven-v1-{{ checksum "pom.xml" }}
 
-      - when: always
-        steps:
-          - store_test_results:
-              path: target/surefire-reports
-          - store_artifacts:
-              path: target/surefire-reports
-              destination: reportes-surefire
-          - store_artifacts:
-              path: target/selenium-evidencias
-              destination: evidencias-selenium
+      - store_test_results:
+          path: target/surefire-reports
+
+      - store_artifacts:
+          path: target/surefire-reports
+          destination: reportes-surefire
+
+      - store_artifacts:
+          path: target/selenium-evidencias
+          destination: evidencias-selenium
 
 workflows:
   ejecutar-pruebas-solicitadas:
