@@ -4,11 +4,19 @@ jobs:
   ejecutar-pruebas:
     docker:
       - image: cimg/openjdk:25.0-browsers
-      - image: cimg/mysql:8.0
+        environment:
+          DB_URL: "jdbc:mysql://mysql:3306/calidadSoftware2026?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC"
+          DB_USER: "root"
+          DB_PASSWORD: "Gerardo123"
+          CI: "true"
+
+      - image: mysql:8.0
         name: mysql
         environment:
-          MYSQL_ROOT_PASSWORD: Gerardo123
           MYSQL_DATABASE: calidadSoftware2026
+          MYSQL_ROOT_PASSWORD: "Gerardo123"
+
+    working_directory: ~/project
 
     steps:
       - checkout
@@ -19,7 +27,7 @@ jobs:
             - maven-v1-
 
       - run:
-          name: Verificar versiones de Java y Maven
+          name: Verificar entorno Java y Maven
           command: |
             java -version
             mvn -version
@@ -58,17 +66,16 @@ jobs:
             - ~/.m2/repository
           key: maven-v1-{{ checksum "pom.xml" }}
 
-      # Publica los XML de Maven Surefire en la pestaña Tests de CircleCI.
-      - store_test_results:
-          path: target/surefire-reports
-
-      - store_artifacts:
-          path: target/surefire-reports
-          destination: reportes-surefire
-
-      - store_artifacts:
-          path: target/selenium-evidencias
-          destination: evidencias-selenium
+      - when: always
+        steps:
+          - store_test_results:
+              path: target/surefire-reports
+          - store_artifacts:
+              path: target/surefire-reports
+              destination: reportes-surefire
+          - store_artifacts:
+              path: target/selenium-evidencias
+              destination: evidencias-selenium
 
 workflows:
   ejecutar-pruebas-solicitadas:
