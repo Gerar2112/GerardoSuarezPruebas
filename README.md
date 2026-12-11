@@ -1,0 +1,1 @@
+[![CircleCI](https://dl.circleci.com/status-badge/img/gh/Gerar2112/GerardoSuarezPruebas/tree/circleci-project-setup.svg?style=svg)](https://dl.circleci.com/status-badge/redirect/gh/Gerar2112/GerardoSuarezPruebas/tree/circleci-project-setup)

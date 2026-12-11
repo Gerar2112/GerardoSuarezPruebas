@@ -20,17 +20,64 @@ public class DAOUsuarioMySQL implements IDAOUsuario, AutoCloseable {
         try {
             Class.forName("com.mysql.cj.jdbc.Driver");
 
-            connection = DriverManager.getConnection(
-                    "jdbc:mysql://localhost:3306/calidadSoftware2026",
-                    "root",
-                    "Gerardo123");
+            // Leer las variables de entorno de CircleCI.
+            String url = System.getenv("DB_URL");
+            String usuario = System.getenv("DB_USER");
+            String password = System.getenv("DB_PASSWORD");
+
+            // Leer configuración alternativa si DB_URL no está definida.
+            String host = System.getenv("DB_HOST");
+            String puerto = System.getenv("DB_PORT");
+            String baseDatos = System.getenv("DB_NAME");
+
+            // Valores predeterminados para ejecución local.
+            if (host == null || host.isBlank()) {
+                host = "localhost";
+            }
+
+            if (puerto == null || puerto.isBlank()) {
+                puerto = "3306";
+            }
+
+            if (baseDatos == null || baseDatos.isBlank()) {
+                baseDatos = "calidadSoftware2026";
+            }
+
+            // Construir URL cuando no se proporciona DB_URL.
+            if (url == null || url.isBlank()) {
+                url = "jdbc:mysql://" + host + ":" + puerto + "/"
+                        + baseDatos
+                        + "?useSSL=false&allowPublicKeyRetrieval=true"
+                        + "&serverTimezone=UTC";
+            }
+
+            if (usuario == null || usuario.isBlank()) {
+                usuario = "root";
+            }
+
+            // Aceptar DB_PASSWORD o DB_PASS.
+            if (password == null) {
+                password = System.getenv("DB_PASS");
+            }
+
+            if (password == null) {
+                throw new IllegalStateException(
+                        "Falta DB_PASSWORD o DB_PASS en las variables de entorno.");
+            }
+
+            connection = DriverManager.getConnection(url, usuario, password);
 
         } catch (Exception e) {
             throw new RuntimeException("Error al conectar con MySQL", e);
         }
     }
 
-    // Convertir un registro de MySQL en un objeto Usuario
+    // Obtener la conexión para las pruebas de integración.
+    public Connection getConnection() {
+        return connection;
+    }
+
+    // Convertir un registro de MySQL en un objeto Usuario.
     private Usuario mapRow(ResultSet rs) throws SQLException {
 
         Usuario usuario = new Usuario(
@@ -43,7 +90,7 @@ public class DAOUsuarioMySQL implements IDAOUsuario, AutoCloseable {
         return usuario;
     }
 
-    // Buscar por correo electrónico
+    // Buscar por correo electrónico.
     @Override
     public Usuario findUserByEmail(String email) {
 
@@ -66,13 +113,13 @@ public class DAOUsuarioMySQL implements IDAOUsuario, AutoCloseable {
         return null;
     }
 
-    // Método compatible con la interfaz
+    // Método compatible con la interfaz.
     @Override
     public Usuario findUserEmail(String email) {
         return findUserByEmail(email);
     }
 
-    // Buscar por nombre
+    // Buscar por nombre.
     @Override
     public Usuario findByUserName(String name) {
 
@@ -95,7 +142,7 @@ public class DAOUsuarioMySQL implements IDAOUsuario, AutoCloseable {
         return null;
     }
 
-    // Insertar usuario
+    // Insertar usuario.
     @Override
     public int save(Usuario u) {
 
@@ -123,11 +170,11 @@ public class DAOUsuarioMySQL implements IDAOUsuario, AutoCloseable {
         throw new RuntimeException("No se generó el ID del usuario");
     }
 
-    // Consultar todos los usuarios
+    // Consultar todos los usuarios.
     @Override
     public List<Usuario> findAll() {
 
-        String sql = "SELECT id, nombre, email, password FROM Usuario";
+        String sql = "SELECT id, nombre, email, password FROM Usuario ORDER BY id";
 
         List<Usuario> lista = new ArrayList<>();
 
@@ -145,7 +192,7 @@ public class DAOUsuarioMySQL implements IDAOUsuario, AutoCloseable {
         return lista;
     }
 
-    // Buscar por ID
+    // Buscar por ID.
     @Override
     public Usuario findById(int id) {
 
@@ -168,7 +215,7 @@ public class DAOUsuarioMySQL implements IDAOUsuario, AutoCloseable {
         return null;
     }
 
-    // Eliminar por ID
+    // Eliminar por ID.
     @Override
     public boolean deleteById(int id) {
 
@@ -185,13 +232,13 @@ public class DAOUsuarioMySQL implements IDAOUsuario, AutoCloseable {
         }
     }
 
-    // Compatibilidad con el método anterior
+    // Compatibilidad con el método anterior.
     @Override
     public boolean delateById(int id) {
         return deleteById(id);
     }
 
-    // Actualizar usuario
+    // Actualizar usuario.
     @Override
     public Usuario update(Usuario u) {
 
@@ -217,7 +264,7 @@ public class DAOUsuarioMySQL implements IDAOUsuario, AutoCloseable {
         return findById(u.getId());
     }
 
-    // Cerrar conexión con MySQL
+    // Cerrar conexión con MySQL.
     @Override
     public void close() {
 
