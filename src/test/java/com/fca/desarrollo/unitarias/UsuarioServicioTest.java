@@ -105,7 +105,7 @@ public class UsuarioServicioTest {
         assertEquals(0, baseDeDatos.size(), "La base de datos (HashMap) debe iniciar vacía");
 
         // Act
-        Usuario creado = usuarioServicio.createUser(nombre, email, password);
+        Usuario creado = usuarioServicio.createUser(nombre, email, );
 
         // Assert
         assertNotNull(creado, "El usuario creado no debe ser nulo");
@@ -279,7 +279,8 @@ public class UsuarioServicioTest {
     @Test
     @DisplayName("Camino feliz: deleteUser elimina correctamente el usuario y reduce el tamaño de la base de datos (HashMap)")
     void testDeleteUserCaminoFelizVerificaTamanio() {
-        // Arrange: Pre-poblar la base de datos directamente en el HashMap sin usar createUser
+        // Arrange: Pre-poblar la base de datos directamente en el HashMap sin usar
+        // createUser
         Usuario u1 = new Usuario("Usuario Uno", "uno@correo.com", "password123");
         u1.setId(1);
         Usuario u2 = new Usuario("Usuario Dos", "dos@correo.com", "password123");
