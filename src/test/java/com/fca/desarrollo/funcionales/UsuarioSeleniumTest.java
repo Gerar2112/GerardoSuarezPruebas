@@ -45,7 +45,12 @@ public class UsuarioSeleniumTest {
         Files.createDirectories(EVIDENCIAS_DIR);
 
         ChromeOptions options = new ChromeOptions();
-        options.addArguments("--headless=new", "--window-size=1920,1080");
+        options.addArguments(
+                "--headless=new",
+                "--no-sandbox",
+                "--disable-dev-shm-usage",
+                "--disable-gpu",
+                "--window-size=1920,1080");
 
         // Selenium Manager gestiona automáticamente ChromeDriver
         driver = new ChromeDriver(options);
